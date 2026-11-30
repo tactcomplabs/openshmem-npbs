@@ -19,11 +19,15 @@ FSHMEM_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))../../fshmem)
 # benchmarks' data) by its local address on every PE.
 # -fallow-argument-mismatch: the benchmarks pass scalars and arrays to the
 # same SHMEM routine, which gfortran >= 10 rejects by default.
+#
+# fshmem's include dir goes inside OSH_CC, not in FSHMEM_INC, as oshcc puts its
+# own -I<prefix>/include ahead of the caller's flags. Should OpenMPI share
+# that prefix, its OSHMEM mpp/shmem.fh would otherwise shadow fshmem's.
 #---------------------------------------------------------------------------
-SHMEMF77   = OSH_CC=gfortran oshcc
+SHMEMF77   = OSH_CC="gfortran -I$(FSHMEM_DIR)/include" oshcc
 FLINK      = $(SHMEMF77)
 FSHMEM_LIB =
-FSHMEM_INC = -I$(FSHMEM_DIR)/include
+FSHMEM_INC =
 FMPI_LIB   = $(FSHMEM_DIR)/libfshmem.a
 FMPI_INC   =
 FFLAGS     = -O2 -g -I./ -fno-pie -fallow-argument-mismatch -std=legacy
