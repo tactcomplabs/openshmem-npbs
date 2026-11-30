@@ -2,7 +2,8 @@
  * Fortran SHMEM bindings for the OpenSHMEM NAS Parallel Benchmarks, on top
  * of OSSS OpenSHMEM, which ships C/C++ bindings only.
  *
- * Covers exactly the routines the Fortran benchmarks call (EP, MG, BT, SP),
+ * Covers exactly the routines the Fortran benchmarks call (EP, MG, BT, SP,
+ * CG, FT),
  * with gfortran's calling convention: lowercase names with a trailing
  * underscore, every argument by reference, default INTEGER is a C int.
  *
@@ -11,8 +12,11 @@
  * pSync bugs in the benchmarks (arrays sized for a broadcast but passed to a
  * reduction, the same array reused by back-to-back collectives with no
  * barrier in between) and the 4-byte INTEGER vs 8-byte long mismatch. It
- * relies on every collective here running over the same active set on every
- * PE, in the same order, which holds for these benchmarks.
+ * relies on every collective of a kind running over the same active set on
+ * every PE, in the same order, which holds for these benchmarks. FT's
+ * all-to-alls are the exception: they run concurrently over disjoint active
+ * sets, which is fine as those sets touch disjoint PEs' pSync, and FT puts a
+ * barrier_all ahead of each one.
  *
  * The C start_pes() is overridden too: OSSS's calls only its internal
  * shmemc_init(), skipping what shmem_init() sets up on top (the collectives
@@ -28,7 +32,6 @@
 #include <shmem.h>
 #include <stdlib.h>
 #include <time.h>
-
 /*
  * A PE can run ahead of a slower one by up to the number of collectives that
  * don't synchronise all PEs (a broadcast root doesn't wait). The benchmarks
@@ -36,10 +39,12 @@
  */
 #define FSHMEM_PSYNC_POOL 16
 
-static long *bcast_psync;  /* FSHMEM_PSYNC_POOL x SHMEM_BCAST_SYNC_SIZE */
-static long *reduce_psync; /* FSHMEM_PSYNC_POOL x SHMEM_REDUCE_SYNC_SIZE */
+static long *bcast_psync;    /* FSHMEM_PSYNC_POOL x SHMEM_BCAST_SYNC_SIZE */
+static long *reduce_psync;   /* FSHMEM_PSYNC_POOL x SHMEM_REDUCE_SYNC_SIZE */
+static long *alltoall_psync; /* FSHMEM_PSYNC_POOL x SHMEM_ALLTOALL_SYNC_SIZE */
 static unsigned bcast_next;
 static unsigned reduce_next;
+static unsigned alltoall_next;
 
 static long *fshmem_psync_alloc(size_t count) {
   long *psync = shmem_malloc(FSHMEM_PSYNC_POOL * count * sizeof(*psync));
@@ -49,9 +54,7 @@ static long *fshmem_psync_alloc(size_t count) {
     abort();
   }
 
-  for (i = 0; i < FSHMEM_PSYNC_POOL * count; ++i) {
-    psync[i] = SHMEM_SYNC_VALUE;
-  }
+  memset(psync, SHMEM_SYNC_VALUE, FSHMEM_PSYNC_POOL * count * sizeof(long));
   return psync;
 }
 
@@ -63,6 +66,11 @@ static long *fshmem_bcast_psync(void) {
 static long *fshmem_reduce_psync(void) {
   return reduce_psync +
          (reduce_next++ % FSHMEM_PSYNC_POOL) * SHMEM_REDUCE_SYNC_SIZE;
+}
+
+static long *fshmem_alltoall_psync(void) {
+  return alltoall_psync +
+         (alltoall_next++ % FSHMEM_PSYNC_POOL) * SHMEM_ALLTOALL_SYNC_SIZE;
 }
 
 /* Setup */
@@ -80,6 +88,7 @@ void start_pes_(const int *npes) {
 
   bcast_psync = fshmem_psync_alloc(SHMEM_BCAST_SYNC_SIZE);
   reduce_psync = fshmem_psync_alloc(SHMEM_REDUCE_SYNC_SIZE);
+  alltoall_psync = fshmem_psync_alloc(SHMEM_ALLTOALL_SYNC_SIZE);
   /* Every PE's pool is initialised before anyone uses it */
   shmem_barrier_all();
 }
@@ -87,6 +96,9 @@ void start_pes_(const int *npes) {
 int my_pe_(void) { return shmem_my_pe(); }
 
 int num_pes_(void) { return shmem_n_pes(); }
+
+/* MPI_Abort substitute- kills PEs waiting in a collective */
+void shmem_global_exit_(const int *status) { shmem_global_exit(*status); }
 
 /* Synchronisation */
 
@@ -133,6 +145,16 @@ FSHMEM_REDUCE(shmem_real8_sum_to_all_, shmem_double_sum_to_all, double)
 FSHMEM_REDUCE(shmem_real8_max_to_all_, shmem_double_max_to_all, double)
 FSHMEM_REDUCE(shmem_real8_min_to_all_, shmem_double_min_to_all, double)
 FSHMEM_REDUCE(shmem_int4_max_to_all_, shmem_int_max_to_all, int)
+
+/* All-to-all; nelems counts 8-byte elements per PE pair */
+
+void shmem_alltoall64_(void *target, const void *source, const int *nelems,
+                       const int *pe_start, const int *log_pe_stride,
+                       const int *pe_size, int *psync) {
+  (void)psync;
+  shmem_alltoall64(target, source, (size_t)*nelems, *pe_start, *log_pe_stride,
+                   *pe_size, fshmem_alltoall_psync());
+}
 
 /* MPI_Wtime, for the benchmarks' timers */
 

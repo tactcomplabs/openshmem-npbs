@@ -25,12 +25,16 @@ Current Status as of Release 1.0a
 
 Currently, the following benchmarks are available in OpenSHMEM:
 
-Fortran: EP, MG, BT, SP, CG
+Fortran: EP, MG, BT, SP, CG, FT
 C: IS
 
 CG is ported from NPB 3.3.1 (NPB3.3-MPI). Its pairwise exchanges become
 shmem_double_put plus shmem_barrier_all; see the comment at the top of
 Fortran/CG/cg.f.
+
+FT is ported from NPB 3.3.1 (NPB3.3-MPI). Its all-to-all transposes become
+shmem_barrier_all plus shmem_alltoall64 over active sets that replace the
+MPI row/column communicators; see the comment at the top of Fortran/FT/ft.f.
 
 More benchmarks, as well as optimized code for performance, will be made
 available in forthcoming releases.
