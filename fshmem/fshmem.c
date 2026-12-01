@@ -116,6 +116,38 @@ void shmem_double_get_(double *target, const double *source, const int *len,
   shmem_double_get(target, source, (size_t)*len, *pe);
 }
 
+/* Point-to-point synchronisation */
+
+/*
+ * The Fortran SHMEM_CMP_* codes are mapped here, not passed through, so that
+ * they need not match OSSS's C enum. They are 0..5 both in mpp/shmem.fh in
+ * this directory and in Open MPI's, which a plain oshcc compile picks up
+ * instead when Open MPI shares OSSS's prefix (config/make.def avoids that).
+ */
+static int fshmem_cmp(int fcmp) {
+  switch (fcmp) {
+  case 0:
+    return SHMEM_CMP_EQ;
+  case 1:
+    return SHMEM_CMP_NE;
+  case 2:
+    return SHMEM_CMP_GT;
+  case 3:
+    return SHMEM_CMP_LE;
+  case 4:
+    return SHMEM_CMP_LT;
+  case 5:
+    return SHMEM_CMP_GE;
+  default:
+    fprintf(stderr, "fshmem: unknown SHMEM_CMP code %d\n", fcmp);
+    abort();
+  }
+}
+
+void shmem_int4_wait_until_(int *ivar, const int *cmp, const int *value) {
+  shmem_int_wait_until(ivar, fshmem_cmp(*cmp), *value);
+}
+
 /* Broadcasts; nelems counts 4- or 8-byte elements */
 
 #define FSHMEM_BROADCAST(_fname, _cname)                                       \
