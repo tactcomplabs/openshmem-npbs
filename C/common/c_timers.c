@@ -8,7 +8,7 @@ double shmem_time()
 {
   struct timeval tv;
   gettimeofday(&tv, 0);
-  return (tv.tv_sec);
+  return (tv.tv_sec + tv.tv_usec * 1.0e-6);
 }
 
 double start[64], elapsed[64];

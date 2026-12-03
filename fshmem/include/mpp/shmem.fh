@@ -1,0 +1,23 @@
+!     Fortran SHMEM constants for the OpenSHMEM NAS Parallel Benchmarks,
+!     paired with fshmem.c. Valid as both fixed- and free-form source.
+!
+!     fshmem.c ignores the pSync arrays callers pass, so these sizes only
+!     need to be positive; they are twice OSSS's C values to stay safe if
+!     that ever changes. pWrk is passed through, and OSSS's reductions
+!     don't use it.
+      integer SHMEM_BCAST_SYNC_SIZE
+      parameter (SHMEM_BCAST_SYNC_SIZE = 128)
+      integer SHMEM_REDUCE_SYNC_SIZE
+      parameter (SHMEM_REDUCE_SYNC_SIZE = 256)
+      integer SHMEM_REDUCE_MIN_WRKDATA_SIZE
+      parameter (SHMEM_REDUCE_MIN_WRKDATA_SIZE = 128)
+      integer SHMEM_SYNC_VALUE
+      parameter (SHMEM_SYNC_VALUE = 0)
+!
+!     Comparison codes for shmem_int4_wait_until. fshmem.c maps them to
+!     OSSS's C SHMEM_CMP_* values. They match Open MPI's mpp/shmem.fh,
+!     which shadows this file in a plain oshcc compile (see make.def).
+      integer SHMEM_CMP_EQ, SHMEM_CMP_NE, SHMEM_CMP_GT
+      integer SHMEM_CMP_LE, SHMEM_CMP_LT, SHMEM_CMP_GE
+      parameter (SHMEM_CMP_EQ = 0, SHMEM_CMP_NE = 1, SHMEM_CMP_GT = 2)
+      parameter (SHMEM_CMP_LE = 3, SHMEM_CMP_LT = 4, SHMEM_CMP_GE = 5)
