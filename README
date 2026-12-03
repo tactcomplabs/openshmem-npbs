@@ -25,8 +25,8 @@ Current Status as of Release 1.0a
 
 Currently, the following benchmarks are available in OpenSHMEM:
 
-Fortran: EP, MG, BT, SP, CG, FT
-C: IS
+Fortran: EP, MG, BT, SP, CG, FT, LU
+C: IS, DT
 
 CG is ported from NPB 3.3.1 (NPB3.3-MPI). Its pairwise exchanges become
 shmem_double_put plus shmem_barrier_all; see the comment at the top of
@@ -35,6 +35,13 @@ Fortran/CG/cg.f.
 FT is ported from NPB 3.3.1 (NPB3.3-MPI). Its all-to-all transposes become
 shmem_barrier_all plus shmem_alltoall64 over active sets that replace the
 MPI row/column communicators; see the comment at the top of Fortran/FT/ft.f.
+
+LU is ported from NPB 3.3.1 (NPB3.3-MPI). Its halo exchanges become
+shmem_double_put into COMMON receive buffers between barriers. The blts/buts
+wavefront (exchange_1) can't use barriers, so each k-plane is put into a
+per-direction, per-plane slot, followed by shmem_fence and a flag that the
+receiver waits on with shmem_int4_wait_until; see the comments at the top of
+Fortran/LU/lu.f and Fortran/LU/exchange_1.f.
 
 More benchmarks, as well as optimized code for performance, will be made
 available in forthcoming releases.
