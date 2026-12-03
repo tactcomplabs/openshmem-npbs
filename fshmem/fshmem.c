@@ -3,8 +3,7 @@
  * of OSSS OpenSHMEM, which ships C/C++ bindings only.
  *
  * Covers exactly the routines the Fortran benchmarks call (EP, MG, BT, SP,
- * CG, FT),
- * with gfortran's calling convention: lowercase names with a trailing
+ * CG, FT, LU), with gfortran's calling convention: lowercase names with a trailing
  * underscore, every argument by reference, default INTEGER is a C int.
  *
  * The caller's pSync arrays are ignored. Each collective instead gets one from
@@ -30,12 +29,15 @@
  */
 
 #include <shmem.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 /*
  * A PE can run ahead of a slower one by up to the number of collectives that
- * don't synchronise all PEs (a broadcast root doesn't wait). The benchmarks
- * issue at most three such calls in a row, so this is generous.
+ * don't synchronise all PEs (a broadcast root doesn't wait). The longest such
+ * run in the benchmarks is LU's ten input broadcasts (bcast_inputs.f), which
+ * end in a barrier.
  */
 #define FSHMEM_PSYNC_POOL 16
 
@@ -48,7 +50,6 @@ static unsigned alltoall_next;
 
 static long *fshmem_psync_alloc(size_t count) {
   long *psync = shmem_malloc(FSHMEM_PSYNC_POOL * count * sizeof(*psync));
-  size_t i;
 
   if (psync == NULL) {
     abort();
@@ -104,6 +105,12 @@ void shmem_global_exit_(const int *status) { shmem_global_exit(*status); }
 
 void shmem_barrier_all_(void) { shmem_barrier_all(); }
 
+/* Ordering */
+
+void shmem_fence_(void) { shmem_fence(); }
+
+void shmem_quiet_(void) { shmem_quiet(); }
+
 /* RMA; len counts elements */
 
 void shmem_double_put_(double *target, const double *source, const int *len,
@@ -114,6 +121,11 @@ void shmem_double_put_(double *target, const double *source, const int *len,
 void shmem_double_get_(double *target, const double *source, const int *len,
                        const int *pe) {
   shmem_double_get(target, source, (size_t)*len, *pe);
+}
+
+/* Single-element put of a default INTEGER, e.g. a flag after a fence */
+void shmem_int4_p_(int *dest, const int *value, const int *pe) {
+  shmem_int_p(dest, *value, *pe);
 }
 
 /* Point-to-point synchronisation */
