@@ -1,0 +1,2 @@
+This code is the OpenSHMEM port of the NPB 3.3.1 MPI LU benchmark, an
+SSOR solver for a three-dimensional system of nonlinear PDEs.
