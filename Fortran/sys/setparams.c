@@ -87,6 +87,7 @@ void put_string(FILE *fp, char *name, char *val);
 void put_def_string(FILE *fp, char *name, char *val);
 void put_def_variable(FILE *fp, char *name, char *val);
 int isqrt(int i);
+int isqrt2(int i);
 int ilog2(int i);
 int ipow2(int i);
 
@@ -560,7 +561,7 @@ void write_bt_info(FILE *fp, int nprocs, char class, int io)
 
 
 /* 
- * write_lu_info(): Write SP specific info to config file
+ * write_lu_info(): Write LU specific info to config file
  */
 
 void write_lu_info(FILE *fp, int nprocs, char class) 
@@ -580,16 +581,16 @@ void write_lu_info(FILE *fp, int nprocs, char class)
     exit(1);
   }
   inorm = itmax;
-  xdiv = ydiv = ilog2(nprocs)/2;
-  if (xdiv+ydiv != ilog2(nprocs)) xdiv += 1;
-  xdiv = ipow2(xdiv); ydiv = ipow2(ydiv);
+  xdiv = isqrt2(nprocs);
+  ydiv = nprocs/xdiv;
   isiz1 = problem_size/xdiv; if (isiz1*xdiv < problem_size) isiz1++;
   isiz2 = problem_size/ydiv; if (isiz2*ydiv < problem_size) isiz2++;
   
 
   fprintf(fp, "\nc number of nodes for which this version is compiled\n");
-  fprintf(fp, "%sinteger nnodes_compiled\n", FINDENT);
-  fprintf(fp, "%sparameter (nnodes_compiled = %d)\n", FINDENT, nprocs);
+  fprintf(fp, "%sinteger nnodes_compiled, nnodes_xdim\n", FINDENT);
+  fprintf(fp, "%sparameter (nnodes_compiled=%d, nnodes_xdim=%d)\n",
+          FINDENT, nprocs, xdiv);
 
   fprintf(fp, "\nc full problem size\n");
   fprintf(fp, "%sinteger isiz01, isiz02, isiz03\n", FINDENT);
@@ -1108,6 +1109,28 @@ int isqrt(int i)
   return(-1);
 }
   
+/*
+* Factor i = xdim x ydim, with xdim ≈ ydim. Returns xdim
+* if xdim <= 2*ydim and -1 if such a factorization is impossible
+*/
+int isqrt2(int i)
+{
+  int xdim, ydim, square;
+  if (i <= 0) return -1;
+  square = 0;
+  for (xdim = 1; square <= i; xdim++) {
+    square = xdim*xdim;
+    if (square == i) return(xdim);
+  }
+  ydim = i / (--xdim);
+  while (xdim*ydim != i && xdim <= 2*ydim) {
+    xdim++;
+    ydim = i / xdim;
+  }
+  if (xdim*ydim == i && xdim <= 2*ydim)
+    return(xdim);
+  return(-1);
+}
 
 /* integer log base two. Return error is argument isn't
  * a power of two or is less than or equal to zero 
