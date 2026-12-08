@@ -212,16 +212,26 @@ int ipWrk[MAX((NUM_BUCKETS+TEST_ARRAY_SIZE)/2+1,
 /* These are the three main arrays. */
 /* See SIZE_OF_BUFFERS def above    */
 /************************************/
-INT_TYPE key_array[SIZE_OF_BUFFERS],    
-         key_buff1[SIZE_OF_BUFFERS],    
-         key_buff2[SIZE_OF_BUFFERS],
+INT_TYPE key_array[SIZE_OF_BUFFERS],
+         key_buff1[SIZE_OF_BUFFERS],
          bucket_size[NUM_BUCKETS+TEST_ARRAY_SIZE],     /* Top 5 elements for */
          bucket_size_totals[NUM_BUCKETS+TEST_ARRAY_SIZE], /* part. ver. vals */
          bucket_ptrs[NUM_BUCKETS],
-         process_bucket_distrib_ptr1[NUM_BUCKETS+TEST_ARRAY_SIZE],   
-         process_bucket_distrib_ptr2[NUM_BUCKETS+TEST_ARRAY_SIZE],   
-         send_count[MAX_PROCS], recv_count[MAX_PROCS],
-         send_displ[MAX_PROCS], recv_displ[MAX_PROCS];
+         process_bucket_distrib_ptr1[NUM_BUCKETS+TEST_ARRAY_SIZE],
+         process_bucket_distrib_ptr2[NUM_BUCKETS+TEST_ARRAY_SIZE],
+         send_count[MAX_PROCS],
+         send_displ[MAX_PROCS];
+
+/*****************************************************************/
+/* Arrays that peers put into (key_buff2: the keys, recv_count)  */
+/* or get from (recv_displ). They are on the symmetric heap      */
+/* (shmem_malloc in main), not static, so that transfers between */
+/* guests go over native cxl RMA instead of the emulation static */
+/* data gets. Sized as the static arrays they replace.           */
+/*****************************************************************/
+INT_TYPE *key_buff2,                   /* [SIZE_OF_BUFFERS] */
+         *recv_count,                  /* [MAX_PROCS]       */
+         *recv_displ;                  /* [MAX_PROCS]       */
 
 
 /**********************/
@@ -903,6 +913,16 @@ main( argc, argv )
     start_pes(0);
     comm_size = _num_pes();
     my_rank = _my_pe();
+
+    key_buff2  = shmem_malloc( SIZE_OF_BUFFERS * sizeof(INT_TYPE) );
+    recv_count = shmem_malloc( MAX_PROCS * sizeof(INT_TYPE) );
+    recv_displ = shmem_malloc( MAX_PROCS * sizeof(INT_TYPE) );
+    if( key_buff2 == NULL || recv_count == NULL || recv_displ == NULL )
+    {
+        fprintf( stderr, "IS: shmem_malloc of the key buffers failed "
+                         "(SHMEM_SYMMETRIC_SIZE too small?)\n" );
+        shmem_global_exit( 1 );
+    }
 
     for (i = 0; i < _SHMEM_REDUCE_SYNC_SIZE; i += 1)
       pSync[i] = _SHMEM_SYNC_VALUE;
