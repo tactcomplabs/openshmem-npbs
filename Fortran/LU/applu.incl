@@ -134,7 +134,9 @@ c---------------------------------------------------------------------
 
 c---------------------------------------------------------------------
 c   buf is the local packing buffer. buf1 and buf2 are SHMEM receive
-c   buffers (COMMON, hence symmetric) that neighbours put into:
+c   buffers that neighbours put into. They are on the symmetric heap
+c   (Cray pointers, allocated by init_comm), not in COMMON, so that
+c   puts between guests go over native cxl RMA instead of emulation:
 c   exchange_3 uses buf1 for data from the north (iex=0) or west
 c   (iex=1) and buf2 for data from the south or east, so that both
 c   directions' puts can go out before a single barrier.
@@ -147,15 +149,17 @@ c---------------------------------------------------------------------
       double precision  buf(5,2*isizxy*isiz3),
      >                  buf1(5,2*isizxy*isiz3),
      >                  buf2(5,2*isizxy*isiz3)
+      pointer (p_buf1, buf1), (p_buf2, buf2)
 
-      common/comm/ buf, buf1, buf2
+      common/comm/ buf, p_buf1, p_buf2
 
 c---------------------------------------------------------------------
 c   exchange_1 (blts/buts wavefront) receive slots, one per direction
 c   per k-plane, and their flags. xbuf_n/xflg_n hold what the north
 c   neighbour sent, and so on. A flag is set to the epoch xseq of the
 c   time step whose data its slot holds; xseq is local and advanced by
-c   ssor. See exchange_1.f for the protocol.
+c   ssor. See exchange_1.f for the protocol. The slots and flags are
+c   on the symmetric heap, like buf1/buf2; xseq is local.
 c---------------------------------------------------------------------
       double precision  xbuf_n(5,isiz2,isiz3),
      >                  xbuf_s(5,isiz2,isiz3),
@@ -163,9 +167,13 @@ c---------------------------------------------------------------------
      >                  xbuf_e(5,isiz1,isiz3)
       integer           xflg_n(isiz3), xflg_s(isiz3),
      >                  xflg_w(isiz3), xflg_e(isiz3), xseq
+      pointer (p_xbuf_n, xbuf_n), (p_xbuf_s, xbuf_s),
+     >        (p_xbuf_w, xbuf_w), (p_xbuf_e, xbuf_e),
+     >        (p_xflg_n, xflg_n), (p_xflg_s, xflg_s),
+     >        (p_xflg_w, xflg_w), (p_xflg_e, xflg_e)
 
-      common/xch1/ xbuf_n, xbuf_s, xbuf_w, xbuf_e,
-     >             xflg_n, xflg_s, xflg_w, xflg_e, xseq
+      common/xch1/ p_xbuf_n, p_xbuf_s, p_xbuf_w, p_xbuf_e,
+     >             p_xflg_n, p_xflg_s, p_xflg_w, p_xflg_e, xseq
 
 c---------------------------------------------------------------------
 

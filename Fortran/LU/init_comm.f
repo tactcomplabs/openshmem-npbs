@@ -23,6 +23,7 @@ c---------------------------------------------------------------------
 
       integer nodedim
       integer num_pes, my_pe
+      integer ierr
 
 
 c---------------------------------------------------------------------
@@ -53,6 +54,22 @@ c---------------------------------------------------------------------
       root = 0
       psync_bcast  = SHMEM_SYNC_VALUE
       psync_reduce = SHMEM_SYNC_VALUE
+
+c---------------------------------------------------------------------
+c   Receive buffers on the symmetric heap (see applu.incl). shpalloc
+c   is collective, so every PE allocates the same sizes in the same
+c   order. Lengths are in 32-bit words.
+c---------------------------------------------------------------------
+      call shpalloc(p_buf1,   2*5*2*isizxy*isiz3, ierr, 1)
+      call shpalloc(p_buf2,   2*5*2*isizxy*isiz3, ierr, 1)
+      call shpalloc(p_xbuf_n, 2*5*isiz2*isiz3,    ierr, 1)
+      call shpalloc(p_xbuf_s, 2*5*isiz2*isiz3,    ierr, 1)
+      call shpalloc(p_xbuf_w, 2*5*isiz1*isiz3,    ierr, 1)
+      call shpalloc(p_xbuf_e, 2*5*isiz1*isiz3,    ierr, 1)
+      call shpalloc(p_xflg_n, isiz3,              ierr, 1)
+      call shpalloc(p_xflg_s, isiz3,              ierr, 1)
+      call shpalloc(p_xflg_w, isiz3,              ierr, 1)
+      call shpalloc(p_xflg_e, isiz3,              ierr, 1)
 
 c---------------------------------------------------------------------
 c   exchange_1 flags and epoch; the barrier makes sure no neighbour's
