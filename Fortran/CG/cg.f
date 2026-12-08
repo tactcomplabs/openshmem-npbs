@@ -53,7 +53,9 @@ c into exch_buf (exchbuf.h), alternating between two slots: a PE only
 c reuses a slot after a later barrier that its partner reaches once it
 c has consumed that slot, so a single barrier per exchange suffices.
 c The transpose exchanges put straight into q or r, which the receiver
-c last read before at least one earlier barrier.
+c last read before at least one earlier barrier. exch_buf, q and r are
+c on the symmetric heap (Cray pointers), so that puts between guests
+c use native cxl RMA rather than the emulation static data gets.
 c
 c---------------------------------------------------------------------
 
@@ -189,16 +191,22 @@ CC      >           rcond=1.0d-1 )
      >                         x,
      >                         z,
      >                         p,
-     >                         q,
-     >                         r,
      >                         w
       double precision         v(na+1), aelt(nz), a(nz),
      >                         x(na/num_proc_rows+2),
      >                         z(na/num_proc_rows+2),
      >                         p(na/num_proc_rows+2),
-     >                         q(na/num_proc_rows+2),
-     >                         r(na/num_proc_rows+2),
      >                         w(na/num_proc_rows+2)
+
+c---------------------------------------------------------------------
+c  q and r are the targets of the transpose exchanges in conj_grad, so
+c  they are on the symmetric heap (allocated below, after
+c  initialize_shmem) rather than in COMMON.
+c---------------------------------------------------------------------
+      double precision         q(na/num_proc_rows+2),
+     >                         r(na/num_proc_rows+2)
+      pointer                ( p_q, q ), ( p_r, r )
+      integer                  ierr
 
 
       common /urando/          amult, tran
@@ -248,6 +256,14 @@ c  Set up mpi initialization and number of proc testing
 c---------------------------------------------------------------------
       call initialize_shmem
       psync = SHMEM_SYNC_VALUE
+
+c---------------------------------------------------------------------
+c  q and r on the symmetric heap. shpalloc is collective, so every PE
+c  allocates the same sizes in the same order; lengths are in 32-bit
+c  words.
+c---------------------------------------------------------------------
+      call shpalloc(p_q, 2*(na/num_proc_rows+2), ierr, 1)
+      call shpalloc(p_r, 2*(na/num_proc_rows+2), ierr, 1)
 
 
       if( na .eq. 1400 .and. 
@@ -639,7 +655,7 @@ c---------------------------------------------------------------------
       include 'npbparams.h'
       include 'exchbuf.h'
 
-      integer   fstatus
+      integer   fstatus, ierr
       integer   num_pes, my_pe
       integer   psync(SHMEM_BCAST_SYNC_SIZE)
       save      psync
@@ -650,6 +666,10 @@ c---------------------------------------------------------------------
       me = my_pe()
       root = 0
       psync = SHMEM_SYNC_VALUE
+
+c  exch_buf on the symmetric heap (see exchbuf.h); length in 32-bit
+c  words. Collective, like every shpalloc.
+      call shpalloc(p_exch_buf, 2*exch_buf_len*2, ierr, 1)
       exch_slot = 0
 
       if (me .eq. root) then
@@ -1157,7 +1177,8 @@ c---------------------------------------------------------------------
 
 c---------------------------------------------------------------------
 c  Exchange piece of q with transpose processor:
-c  q is in COMMON, so the partner's q is at the same address.
+c  q is on the symmetric heap, so the partner's q is at the same
+c  heap offset.
 c---------------------------------------------------------------------
          if( l2npcols .ne. 0 )then
             if (timeron) call timer_start(t_rcomm)
