@@ -124,7 +124,7 @@ c---------------------------------------------------------------------------c
       double precision verify_value, err
       logical verified
 
-      integer i, fstatus
+      integer i, fstatus, ierr
       integer T_bench, T_init
       parameter (T_bench=1, T_init=2)
       double precision, dimension(SHMEM_REDUCE_MIN_WRKDATA_SIZE),
@@ -137,6 +137,13 @@ c---------------------------------------------------------------------------c
       me = my_pe()
       psync1 = SHMEM_SYNC_VALUE
       psync2 = SHMEM_SYNC_VALUE
+
+c---------------------------------------------------------------------
+c Halo buffers on the symmetric heap (see globals.h). shpalloc is
+c collective, so every PE allocates the same size; the length is in
+c 32-bit words.
+c---------------------------------------------------------------------
+      call shpalloc(p_buff, 2*nm2*4, ierr, 1)
 
       root = 0
 
