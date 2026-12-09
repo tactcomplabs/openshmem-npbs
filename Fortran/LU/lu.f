@@ -46,7 +46,9 @@ c OpenSHMEM port of the NPB 3.3.1 MPI version.
 c
 c Initialisation, the input broadcast and the reductions are in
 c init_comm.f, bcast_inputs.f and reduce.f. The halo exchanges become
-c puts into symmetric (COMMON) receive buffers:
+c puts into receive buffers on the symmetric heap (Cray pointers
+c allocated in init_comm.f), so that puts between guests use native
+c cxl RMA rather than the emulation static data gets:
 c  - exchange_3/4/5/6 are called by every PE and use barrier, put,
 c    barrier, unpack; exchange_5/6 take an active flag in place of
 c    pintgr's conditional calls, so the barriers always match.

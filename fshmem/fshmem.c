@@ -3,8 +3,8 @@
  * of OSSS OpenSHMEM, which ships C/C++ bindings only.
  *
  * Covers exactly the routines the Fortran benchmarks call (EP, MG, BT, SP,
- * CG, FT, LU), with gfortran's calling convention: lowercase names with a trailing
- * underscore, every argument by reference, default INTEGER is a C int.
+ * CG, FT, LU), with gfortran's calling convention: lowercase names with a
+ * trailing underscore, every argument by reference, default INTEGER is a C int.
  *
  * The caller's pSync arrays are ignored. Each collective instead gets one from
  * a rotating pool of C 'long' arrays on the symmetric heap. This works around
@@ -82,7 +82,7 @@ void start_pes(int npes) {
   shmem_init();
 }
 
-/* Start PEs (FORTRAN )*/
+/* Start PEs (FORTRAN) */
 void start_pes_(const int *npes) {
   (void)npes; /* ignored, as by the C start_pes() */
   shmem_init();
@@ -92,6 +92,34 @@ void start_pes_(const int *npes) {
   alltoall_psync = fshmem_psync_alloc(SHMEM_ALLTOALL_SYNC_SIZE);
   /* Every PE's pool is initialised before anyone uses it */
   shmem_barrier_all();
+}
+
+/*
+ * Symmetric heap allocation through a Cray pointer, as SGI/Cray SHPALLOC:
+ * len counts 32-bit words, errcode is 0 on success, and a nonzero abort
+ * makes failure fatal. Collective, like shmem_malloc: every PE must call it
+ * in the same order with the same length. Benchmarks use it for arrays that
+ * peers put into or get from, so those transfers go over native RMA instead
+ * of the emulation that statically allocated (COMMON) arrays get.
+ */
+void shpalloc_(void **addr, const int *len, int *errcode, const int *abrt) {
+  *addr = shmem_malloc((size_t)*len * 4);
+  if (*addr == NULL) {
+    fprintf(stderr, "fshmem: shpalloc of %d words failed\n", *len);
+    if (*abrt) {
+      shmem_global_exit(1);
+    }
+    *errcode = -1;
+    return;
+  }
+  *errcode = 0;
+}
+
+void shpdeallc_(void **addr, int *errcode, const int *abrt) {
+  (void)abrt;
+  shmem_free(*addr);
+  *addr = NULL;
+  *errcode = 0;
 }
 
 int my_pe_(void) { return shmem_my_pe(); }

@@ -24,7 +24,14 @@ c---------------------------------------------------------------------
       double precision :: in_buffer(BUF_SIZE)
       integer :: buffoff(3), buff_id
 
-      double precision, save :: out_buffer(BUF_SIZE+BUF_SIZZ*3)
+c---------------------------------------------------------------------
+c out_buffer is packed locally and is the source of the neighbours'
+c shmem_double_get. It is on the symmetric heap (a Cray pointer,
+c allocated in setup_rma), not static, so that gets between guests go
+c over native cxl RMA instead of the emulation static data gets.
+c---------------------------------------------------------------------
+      double precision :: out_buffer(BUF_SIZE+BUF_SIZZ*3)
+      pointer (p_out_buffer, out_buffer)
       double precision, save :: out_buffer1(BUF_SIZE+BUF_SIZZ*3)
 
       integer :: win, group, pred_group(3), succ_group(3)

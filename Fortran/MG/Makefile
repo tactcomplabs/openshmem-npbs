@@ -12,7 +12,7 @@ include ../sys/make.common
 ${PROGRAM}: config ${OBJS}
 	${FLINK} ${FLINKFLAGS} -o ${PROGRAM} ${OBJS} ${FMPI_LIB}
 
-mg.o:		mg.f  mpinpb.h npbparams.h
+mg.o:		mg.f  mpinpb.h npbparams.h globals.h
 	${FCOMPILE} mg.f
 
 clean:

@@ -80,8 +80,9 @@ c because the destination is one of u0/u1/u2, which a slower PE may
 c still be using for its local FFT work: unlike MPI, a SHMEM all-to-all
 c can deliver into a peer before that peer has entered it. All PEs run
 c the transposes in lockstep, so a global barrier is safe even when the
-c slices are proper subsets (2D layout). u0, u1 and u2 are in COMMON,
-c hence symmetric.
+c slices are proper subsets (2D layout). u0, u1 and u2 are on the
+c symmetric heap (Cray pointers), so that the all-to-alls between
+c guests use native cxl RMA rather than the emulation static data gets.
 c
 c The checksum and timer MPI_Reduce calls become sum/min/max_to_all on
 c SAVE'd (symmetric) variables. A double complex is reduced as two
@@ -118,26 +119,40 @@ c  - u0 contains the initial (transformed) initial condition
 c  - u1 and u2 are working arrays
 c---------------------------------------------------------------------
 
-      double complex   u0(ntdivnp), 
-     >                 u1(ntdivnp), 
+      double complex   u0(ntdivnp),
+     >                 u1(ntdivnp),
      >                 u2(ntdivnp)
       double precision twiddle(ntdivnp)
 c---------------------------------------------------------------------
-c Large arrays are in common so that they are allocated on the
-c heap rather than the stack. This common block is not
-c referenced directly anywhere else. Padding is to avoid accidental 
-c cache problems, since all array sizes are powers of two.
+c u0, u1 and u2 are the sources and destinations of the all-to-alls,
+c so they are on the symmetric heap (Cray pointers into one block
+c allocated below), so that transposes between guests go over native
+c cxl RMA instead of the emulation static data gets. They keep the
+c original layout, u0, pad, u1, pad, u2, pad, with 3 double complex of
+c padding after each, to avoid accidental cache problems, since all
+c array sizes are powers of two. twiddle is only used locally, so it
+c stays in common, which keeps it off the stack; this common block is
+c not referenced directly anywhere else.
 c---------------------------------------------------------------------
 
-      double complex pad1(3), pad2(3), pad3(3)
-      common /bigarrays/ u0, pad1, u1, pad2, u2, pad3, twiddle
+      pointer (p_u0, u0), (p_u1, u1), (p_u2, u2)
+      common /bigarrays/ twiddle
 
-      integer iter
+      integer iter, ierr
       double precision total_time, mflops
       logical verified
       character class
 
       call start_pes(0)
+
+c---------------------------------------------------------------------
+c One symmetric heap block for u0, u1 and u2 plus their padding.
+c shpalloc is collective and its length is in 32-bit words (4 per
+c double complex). A class too big for SHMEM_SYMMETRIC_SIZE fails here.
+c---------------------------------------------------------------------
+      call shpalloc(p_u0, 3*(ntdivnp+3)*4, ierr, 1)
+      p_u1 = p_u0 + 16_8*(ntdivnp+3)
+      p_u2 = p_u1 + 16_8*(ntdivnp+3)
 
 c---------------------------------------------------------------------
 c Run the entire problem once to make sure all data is touched. 

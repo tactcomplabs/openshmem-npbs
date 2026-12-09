@@ -43,8 +43,17 @@ c---------------------------------------------------------------------
       integer m
       parameter( m=1037 )
 
+c---------------------------------------------------------------------
+c  Halo buffers: columns 2+dir are packed locally and sent, columns
+c  3+dir (dir = -1, 1) are the targets of the neighbours' puts. They
+c  are on the symmetric heap (a Cray pointer, allocated in the main
+c  program), not in COMMON, so that puts between guests go over native
+c  cxl RMA instead of the emulation static data gets. The send columns
+c  come along: the heap is local memory, so packing them costs the same.
+c---------------------------------------------------------------------
       double precision buff(nm2,4)
-      common /buffer/ buff
+      pointer (p_buff, buff)
+      common /buffer/ p_buff
 
 
 

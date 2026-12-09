@@ -17,12 +17,19 @@ c---------------------------------------------------------------------
 
       integer num_pes, my_pe
 
-      integer nc, color
+      integer nc, color, ierr
 
       call start_pes(0)
       total_nodes = num_pes()
       no_nodes = num_pes()
       node = my_pe()
+
+c---------------------------------------------------------------------
+c     out_buffer on the symmetric heap (see npbrma.f). shpalloc is
+c     collective, so every PE, active or not, allocates it here, before
+c     any early return; the length is in 32-bit words.
+c---------------------------------------------------------------------
+      call shpalloc(p_out_buffer, 2*(BUF_SIZE+BUF_SIZZ*3), ierr, 1)
 
       if (.not. convertdouble) then
          dp_type = MPI_DOUBLE_PRECISION
